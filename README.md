@@ -12,19 +12,20 @@ This project is designed to help you:
 
 ## Portfolio governance and operating model
 
-This repo now includes the working portfolio governance package for the wider repo set:
+This repo is the portfolio control plane for project classification, shared standards, reusable agent components, and operational decisions:
 
-- [docs/repo-catalog.md](docs/repo-catalog.md) — repo classification, ownership, and lifecycle status
-- [docs/repository-standards.md](docs/repository-standards.md) — baseline repo hygiene and setup rules
-- [docs/agent-operating-manual.md](docs/agent-operating-manual.md) — cross-agent handling, safeguards, and handoff flow
-- [docs/roadmap-governance.md](docs/roadmap-governance.md) — roadmap structure, review cadence, and maintenance process
+- [docs/reusable-component-library.md](docs/reusable-component-library.md) — reusable sources, first-party assets, project fit, licensing notes, and adoption/validation gates
+- [docs/portfolio-status-board.md](docs/portfolio-status-board.md) — repo classification, lifecycle status, and next actions
+- [docs/portfolio-implementation-checklist.md](docs/portfolio-implementation-checklist.md) — governance and portfolio rollout checklist
+- [docs/portfolio-automation.md](docs/portfolio-automation.md) — metadata fetch, classification, and status-board workflow
+- [docs/archive-policy.md](docs/archive-policy.md) — archive, deprecation, and sandbox decisions
 
 ## What this project contains
 
 - `schema/` — JSON schema for repos, capabilities, and agents
 - `data/` — starter taxonomy and agent compatibility data
 - `scripts/` — ingestion and build scripts
-- `docs/` — portfolio governance, standards, operating runbooks, roadmap controls
+- `docs/` — portfolio governance, standards, operating runbooks, roadmap controls, and reusable component guidance
 - `README.md` — project overview and usage notes
 
 ## Quick start
@@ -60,10 +61,11 @@ The project uses three core objects:
 360-stack-curator/
 ├── README.md
 ├── docs/
-│   ├── repo-catalog.md
-│   ├── repository-standards.md
-│   ├── agent-operating-manual.md
-│   └── roadmap-governance.md
+│   ├── reusable-component-library.md
+│   ├── portfolio-status-board.md
+│   ├── portfolio-implementation-checklist.md
+│   ├── portfolio-automation.md
+│   └── archive-policy.md
 ├── schema/
 │   ├── repo.schema.json
 │   ├── capability.schema.json
