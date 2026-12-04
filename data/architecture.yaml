@@ -59,6 +59,19 @@ agent_specific:
       connector: api
 
 use_case_specific:
+  design-and-agent-skills:
+    - repo: lynn-skills
+      capability: design-style-extraction
+      reason: portable skills turn visual references into measured style guides and reusable design tokens
+      load: when-needed
+      connector: plugin-or-skill
+
+    - repo: lynn-skills
+      capability: diagram-creation
+      reason: source-traced flow maps show code, process, and decision paths with evidence
+      load: when-needed
+      connector: plugin-or-skill
+
   image-generation:
     - repo: InvokeAI
       capability: image-generation

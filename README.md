@@ -25,6 +25,7 @@ This repo now includes the working portfolio governance package for the wider re
 - `data/` — starter taxonomy and agent compatibility data
 - `scripts/` — ingestion and build scripts
 - `docs/` — portfolio governance, standards, operating runbooks, roadmap controls
+- [docs/reusable-agent-skill-resources.md](docs/reusable-agent-skill-resources.md) — source integration and ranked comparison of reusable skill/plugin resources
 - `README.md` — project overview and usage notes
 
 ## Quick start

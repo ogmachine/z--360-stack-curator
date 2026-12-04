@@ -1,0 +1,197 @@
+{
+  "checked_on": "2026-12-04",
+  "selection": "Reusable agent skill collections, frameworks, plugin suites, or catalogs; broad AI applications are excluded.",
+  "source": {
+    "name": "lynn-skills",
+    "owner": "YLynnLee",
+    "full_name": "YLynnLee/lynn-skills",
+    "url": "https://github.com/YLynnLee/lynn-skills",
+    "description": "Portable Agent Skills collection covering reference-driven design, source-traced flow maps, and guided interviews.",
+    "language": "JavaScript",
+    "stars": 2,
+    "resourceType": "agent-skill-plugin",
+    "categories": [
+      "Media / Design / Creative",
+      "AI Agents & Orchestration"
+    ],
+    "capabilities": [
+      "skill-routing",
+      "diagram-creation",
+      "design-style-extraction",
+      "design-token-extraction"
+    ],
+    "components": [
+      "reference-to-style",
+      "flowmap",
+      "interview-me"
+    ],
+    "integrations": [
+      "Claude Code",
+      "Codex",
+      "GitHub Copilot",
+      "Gemini CLI",
+      "Cursor",
+      "npx skills"
+    ],
+    "agentCompatibility": {},
+    "deploymentTier": "use-case-specific",
+    "source_summary": "reference-to-style measures visual references into a style guide, tokens, and a visual board; flowmap produces diagrams whose claims trace to source evidence; interview-me gathers material through a one-question-at-a-time interview.",
+    "distinctive_outputs": [
+      "Measured style guide and design tokens",
+      "Visual design board and verification report",
+      "Source-linked flow diagrams with uncertain paths marked for confirmation"
+    ]
+  },
+  "ranked_comparables": [
+    {
+      "rank": 1,
+      "full_name": "mattpocock/skills",
+      "url": "https://github.com/mattpocock/skills",
+      "stars": 339263,
+      "resource_shape": "Engineering skill collection",
+      "distinction": "A broad collection of skills for engineering work, distributed from an .agents directory.",
+      "overlap": "Shares the reusable skill-folder model; no direct overlap with measured style extraction or evidence-linked flow maps."
+    },
+    {
+      "rank": 2,
+      "full_name": "obra/superpowers",
+      "url": "https://github.com/obra/superpowers",
+      "stars": 332694,
+      "resource_shape": "Composable skills framework and development methodology",
+      "distinction": "A complete software-development process with skills and agent-specific installation paths.",
+      "overlap": "Similar composable, portable workflow packaging; its center of gravity is software delivery rather than design references or diagram evidence."
+    },
+    {
+      "rank": 3,
+      "full_name": "affaan-m/ECC",
+      "url": "https://github.com/affaan-m/ECC",
+      "stars": 316405,
+      "resource_shape": "Agent harness, plugin, and skill suite",
+      "distinction": "A large engineering harness combining skills with memory, security, and adapters for multiple coding agents.",
+      "overlap": "Overlaps in multi-agent distribution and structured workflows, but is a broader coding-agent operating system."
+    },
+    {
+      "rank": 4,
+      "full_name": "anthropics/skills",
+      "url": "https://github.com/anthropics/skills",
+      "stars": 204312,
+      "resource_shape": "Official skill examples and collection",
+      "distinction": "Anthropic's examples demonstrate the Claude skills implementation across creative and technical tasks.",
+      "overlap": "Shares the skill-folder pattern and some design-task territory; Lynn Skills explicitly targets several agent ecosystems and specializes in measured artifacts."
+    },
+    {
+      "rank": 5,
+      "full_name": "Leonxlnx/taste-skill",
+      "url": "https://github.com/Leonxlnx/taste-skill",
+      "stars": 125529,
+      "resource_shape": "Design-focused agent skills",
+      "distinction": "Builds art direction and visual taste into coding-agent workflows, including reference imagery and browser checks.",
+      "overlap": "Closest high-star content overlap with reference-to-style; Lynn Skills emphasizes measured palette, type, spacing, and tokens plus a saved board and verification."
+    },
+    {
+      "rank": 6,
+      "full_name": "addyosmani/agent-skills",
+      "url": "https://github.com/addyosmani/agent-skills",
+      "stars": 122598,
+      "resource_shape": "Production engineering skills",
+      "distinction": "Encodes engineering workflows and quality gates across define, plan, build, verify, review, and ship phases.",
+      "overlap": "Shares reusable process guidance; it does not duplicate the source's reference-to-style or source-traced mapping outputs."
+    },
+    {
+      "rank": 7,
+      "full_name": "pbakaus/impeccable",
+      "url": "https://github.com/pbakaus/impeccable",
+      "stars": 121941,
+      "resource_shape": "Design skills and vocabulary",
+      "distinction": "Provides commands and guidance for polishing, boldening, critiquing, and auditing UI.",
+      "overlap": "Adjacent to style application and visual critique; less focused on extracting measured tokens from supplied references."
+    },
+    {
+      "rank": 8,
+      "full_name": "tt-a1i/archify",
+      "url": "https://github.com/tt-a1i/archify",
+      "stars": 103304,
+      "resource_shape": "Multi-agent visual-diagram skill",
+      "distinction": "Turns ideas, plans, or codebases into interactive diagrams, one-page answers, and story or PR walkthroughs.",
+      "overlap": "Overlaps with flowmap's diagram use case; flowmap's distinguishing constraint is tracing boxes and arrows to evidence and flagging guesses."
+    },
+    {
+      "rank": 9,
+      "full_name": "cloudflare/security-audit-skill",
+      "url": "https://github.com/cloudflare/security-audit-skill",
+      "stars": 82272,
+      "resource_shape": "Single-purpose, multi-phase skill with scripts and schemas",
+      "distinction": "Coordinates security-audit phases and emits independently verified, machine-readable findings.",
+      "overlap": "No domain overlap; useful as a reference for validation gates and auditable skill outputs."
+    },
+    {
+      "rank": 10,
+      "full_name": "ComposioHQ/awesome-claude-skills",
+      "url": "https://github.com/ComposioHQ/awesome-claude-skills",
+      "stars": 80993,
+      "resource_shape": "Curated skill/resource catalog",
+      "distinction": "Indexes Claude skills, tools, and resources rather than delivering one integrated portable skill suite.",
+      "overlap": "Overlaps at discovery and ecosystem visibility, not implementation; it can surface alternatives without replacing Lynn Skills."
+    }
+  ],
+  "closest_design_workflow_examples": [
+    {
+      "full_name": "plugin87/ux-ui-agent-skills",
+      "url": "https://github.com/plugin87/ux-ui-agent-skills",
+      "stars": 3276,
+      "resource_shape": "Cross-agent design-system plugin and skill suite",
+      "comparison": "A larger design-system and accessibility toolkit with DTCG tokens, many design systems, and executable quality gates. It overlaps more broadly with style extraction and UI implementation; Lynn Skills is smaller and focused on reference-to-style, evidence-based diagrams, and interviews."
+    },
+    {
+      "full_name": "bergside/design-md-figma",
+      "url": "https://github.com/bergside/design-md-figma",
+      "stars": 161,
+      "resource_shape": "Figma plugin generating DESIGN.md and SKILL.md",
+      "comparison": "Extracts existing Figma styles and variables into agent-ready documentation. This is a close format-level match, but starts from a Figma file's local style signals rather than arbitrary screenshots, websites, or moodboards."
+    },
+    {
+      "full_name": "harrychuang/cursor-skills",
+      "url": "https://github.com/harrychuang/cursor-skills",
+      "stars": 21,
+      "resource_shape": "Cursor skill collection including design-system-extractor",
+      "comparison": "The design-system-extractor workflow gathers evidence from screenshots, Figma, projects, and prototypes, then audits tokens and components. It is a close extraction analogue with a more implementation/audit-oriented output."
+    },
+    {
+      "full_name": "signerlabs/design-system-builder-skills",
+      "url": "https://github.com/signerlabs/design-system-builder-skills",
+      "stars": 11,
+      "resource_shape": "Agent skill generating a structured design system",
+      "comparison": "Accepts a style description, screenshot, or Figma link and emits structured design-system deliverables, including machine-readable tokens. It is the closest output-level match to reference-to-style."
+    },
+    {
+      "full_name": "WCF900905/screenshot-to-design-system",
+      "url": "https://github.com/WCF900905/screenshot-to-design-system",
+      "stars": 8,
+      "resource_shape": "Cross-agent screenshot analysis skill",
+      "comparison": "Extracts individual controls from screenshots into tokens and a component-library demo; narrower than Lynn Skills' multiple reference types and reusable style guide."
+    }
+  ],
+  "discovery_resources": [
+    {
+      "full_name": "vercel-labs/skills",
+      "url": "https://github.com/vercel-labs/skills",
+      "stars": 42331,
+      "resource_shape": "Open skills discovery and installation CLI",
+      "comparison": "Complements authoring repositories by installing and discovering skills across many agent harnesses; it is infrastructure, not a competing skill suite."
+    },
+    {
+      "full_name": "github/awesome-copilot",
+      "url": "https://github.com/github/awesome-copilot",
+      "stars": 41830,
+      "resource_shape": "Community catalog of Copilot instructions, agents, skills, hooks, and plugins",
+      "comparison": "A Copilot-specific discovery list spanning multiple resource formats; useful for ecosystem coverage, but not a portable authored skill collection."
+    },
+    {
+      "full_name": "VoltAgent/awesome-agent-skills",
+      "url": "https://github.com/VoltAgent/awesome-agent-skills",
+      "stars": 37780,
+      "resource_shape": "Curated cross-agent skills index",
+      "comparison": "A broad index for finding community and official skills; overlaps on discovery, not on Lynn Skills' own skill implementations."
+    }
+  ]
+}

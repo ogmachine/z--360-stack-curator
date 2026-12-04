@@ -39,6 +39,8 @@
     "image-generation",
     "voice-generation",
     "diagram-creation",
+    "design-style-extraction",
+    "design-token-extraction",
     "notes-graph",
     "personal-wiki",
     "self-hosting",
