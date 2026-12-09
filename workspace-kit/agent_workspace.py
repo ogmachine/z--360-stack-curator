@@ -139,6 +139,38 @@ SYNC_HINTS = ("/Library/Mobile Documents/", "/Library/CloudStorage/", "/Dropbox/
 # ---------------------------------------------------------------------------
 # Small helpers
 # ---------------------------------------------------------------------------
+BLOCKED = []  # paths macOS or a sandbox wouldn't let us read
+
+
+def _guard(path: Path, test) -> bool:
+    try:
+        return test()
+    except PermissionError:
+        if str(path) not in BLOCKED:
+            BLOCKED.append(str(path))
+        return False
+    except OSError:
+        return False
+
+
+def exists(path: Path) -> bool:
+    return _guard(path, lambda: path.exists() or path.is_symlink())
+
+
+def is_dir(path: Path) -> bool:
+    return _guard(path, path.is_dir)
+
+
+def is_file(path: Path) -> bool:
+    return _guard(path, path.is_file)
+
+
+def listdir(path: Path) -> list:
+    out = []
+    _guard(path, lambda: out.extend(path.iterdir()) or True)
+    return out
+
+
 def human_size(n: int) -> str:
     size = float(n)
     for unit in ("B", "KB", "MB", "GB"):
@@ -149,9 +181,9 @@ def human_size(n: int) -> str:
 
 
 def folder_size(path: Path) -> int:
-    if path.is_symlink():
+    if not exists(path) or path.is_symlink():
         return 0
-    if path.is_file():
+    if is_file(path):
         try:
             return path.stat().st_size
         except OSError:
@@ -255,7 +287,7 @@ class Plan:
 # ---------------------------------------------------------------------------
 def classify_dir(folder: Path, table: dict) -> list:
     rows = []
-    for child in sorted(folder.iterdir(), key=lambda p: p.name.lower()):
+    for child in sorted(listdir(folder), key=lambda p: p.name.lower()):
         name = child.name
         if name == ".DS_Store":
             continue
@@ -266,7 +298,7 @@ def classify_dir(folder: Path, table: dict) -> list:
             cat, meaning = CACHE, "Lock file."
         if cat is None:
             cat, meaning = OTHER, "Not documented as a Claude Code or Codex file. A plugin, another app or a person probably added it. Leave it until you know what made it."
-        rows.append((name + ("/" if child.is_dir() and not child.is_symlink() else ""), cat, meaning, folder_size(child)))
+        rows.append((name + ("/" if is_dir(child) and not child.is_symlink() else ""), cat, meaning, folder_size(child)))
     return rows
 
 
@@ -279,23 +311,23 @@ def find_skills(home: Path) -> list:
     ]
     found = []
     for label, base in locations:
-        if not base.is_dir():
+        if not is_dir(base):
             continue
-        for entry in sorted(base.iterdir(), key=lambda p: p.name.lower()):
+        for entry in sorted(listdir(base), key=lambda p: p.name.lower()):
             if entry.name.startswith(".") or entry.name == "synced" and label == "Claude Code":
                 continue
-            if not (entry.is_dir() or entry.is_symlink()):
+            if not (is_dir(entry) or entry.is_symlink()):
                 continue
             info = {"where": label, "path": entry, "folder": entry.name,
                     "is_link": entry.is_symlink(), "broken": False, "problems": []}
-            if entry.is_symlink() and not entry.exists():
+            if entry.is_symlink() and not _guard(entry, entry.exists):
                 info["broken"] = True
                 info["problems"].append("broken link: points to a folder that no longer exists")
                 found.append(info)
                 continue
             info["real"] = entry.resolve()
             skill_md = entry / "SKILL.md"
-            if not skill_md.is_file():
+            if not is_file(skill_md):
                 info["problems"].append("no SKILL.md inside, so no agent will load it")
             else:
                 meta = read_frontmatter(skill_md)
@@ -313,10 +345,10 @@ def scan_secrets(paths: list, home: Path) -> list:
     hits = []
     seen = set()
     for top in paths:
-        if not top.exists():
+        if not exists(top):
             continue
-        files = [top] if top.is_file() else []
-        if top.is_dir():
+        files = [top] if is_file(top) else []
+        if is_dir(top):
             for root, dirs, fnames in os.walk(top, followlinks=False):
                 dirs[:] = [d for d in dirs if d not in SKIP_SCAN_DIRS]
                 for f in fnames:
@@ -355,7 +387,9 @@ def dev_lines(path: Path) -> list:
 def check_settings(settings_path: Path) -> list:
     """Plain-language findings about ~/.claude/settings.json."""
     out = []
-    if not settings_path.exists():
+    if not exists(settings_path):
+        if str(settings_path) in BLOCKED:
+            return [("info", "Couldn't read the settings file: access was blocked (see 'Couldn't read').")]
         return [("info", "No personal settings file yet. Claude Code uses its defaults.")]
     try:
         data = json.loads(settings_path.read_text(encoding="utf-8"))
@@ -416,11 +450,13 @@ def cmd_check(args) -> int:
     w("|---|---|---|")
     for p, who in ((claude, "Claude Code (and the Claude desktop app)"), (agents, "Shared skills for Codex and other agents"),
                    (codex, "Codex"), (home / ".claude.json", "Claude Code account and project list (a file)")):
-        if p.exists():
+        if exists(p):
             w(f"| `{tilde(p, home)}` | {human_size(folder_size(p))} | {who} |")
+        elif str(p) in BLOCKED:
+            w(f"| `{tilde(p, home)}` | couldn't read | {who} |")
         else:
             w(f"| `{tilde(p, home)}` | none | {who} |")
-    leftovers = [(home / rel) for rel in OTHER_AGENT_FOLDERS if (home / rel).exists()]
+    leftovers = [(home / rel) for rel in OTHER_AGENT_FOLDERS if exists(home / rel)]
     for p in leftovers:
         w(f"| `{tilde(p, home)}` | {human_size(folder_size(p))} | Another agent tool. If you no longer use it, it's probably leftover. |")
     if leftovers:
@@ -428,7 +464,7 @@ def cmd_check(args) -> int:
     w("")
 
     # ~/.claude contents
-    if claude.is_dir():
+    if is_dir(claude):
         w("## 2. What's inside ~/.claude")
         w("")
         w("| Item | Kind | What it is | Size |")
@@ -449,7 +485,7 @@ def cmd_check(args) -> int:
         w("")
 
     # Codex
-    if codex.is_dir():
+    if is_dir(codex):
         w("## 3. What's inside ~/.codex")
         w("")
         w("| Item | Kind | What it is | Size |")
@@ -481,7 +517,7 @@ def cmd_check(args) -> int:
             (codex / "AGENTS.override.md", "Codex (override)"), (home / ".config" / "opencode" / "AGENTS.md", "OpenCode")]
     present = []
     for path, who in inst:
-        if path.exists():
+        if exists(path):
             present.append(path)
             size = folder_size(path)
             link = f" (link to `{tilde(path.resolve(), home)}`)" if path.is_symlink() else ""
@@ -504,8 +540,8 @@ def cmd_check(args) -> int:
     w("")
     skills = find_skills(home)
     synced = claude / "skills" / "synced"
-    if synced.is_dir():
-        w(f"Skills synced from claude.ai live in `~/.claude/skills/synced` ({len([d for d in synced.iterdir() if d.is_dir()])} folder(s)). Claude Code manages them, so leave them alone.")
+    if is_dir(synced):
+        w(f"Skills synced from claude.ai live in `~/.claude/skills/synced` ({len([d for d in listdir(synced) if is_dir(d)])} folder(s)). Claude Code manages them, so leave them alone.")
         w("")
     by_name = {}
     for s in skills:
@@ -576,7 +612,7 @@ def cmd_check(args) -> int:
     w("")
     ds, copies = 0, []
     for top in (claude, agents, codex):
-        if not top.is_dir():
+        if not is_dir(top):
             continue
         for root, dirs, files in os.walk(top, followlinks=False):
             dirs[:] = [d for d in dirs if d not in SKIP_SCAN_DIRS]
@@ -594,6 +630,16 @@ def cmd_check(args) -> int:
     else:
         w("- No leftover copies found.")
     w("")
+
+    if BLOCKED:
+        w("## 9. Couldn't read")
+        w("")
+        w("macOS or the app running this check blocked these paths, so the report says nothing about them. "
+          "That's a privacy protection, not a problem with the files. To include them, run the check from the Terminal app.")
+        w("")
+        for b in BLOCKED[:30]:
+            w(f"- `{tilde(Path(b), home)}`")
+        w("")
 
     # Summary at top
     todo.sort(key=lambda t: t[0])
@@ -854,7 +900,12 @@ def main(argv=None) -> int:
     s.set_defaults(func=cmd_setup)
 
     args = parser.parse_args(argv)
-    return args.func(args)
+    try:
+        return args.func(args)
+    except PermissionError as exc:
+        print(f"macOS blocked access to {exc.filename}. Nothing else was changed. "
+              "Run the command from the Terminal app, or allow access when asked.")
+        return 3
 
 
 if __name__ == "__main__":
