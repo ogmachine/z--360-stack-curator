@@ -43,7 +43,7 @@ YOURS = "Your setup: edit with care"
 KEEP = "Keep: account or app state"
 AUTO = "History: Claude Code deletes it automatically after cleanupPeriodDays"
 CACHE = "Cache: safe to delete"
-OTHER = "Unknown: not a Claude Code item"
+OTHER = "Not in the official list"
 
 CLAUDE_ITEMS = {
     "settings.json": (YOURS, "Your personal Claude Code settings (permissions, hooks, preferences)."),
@@ -63,6 +63,7 @@ CLAUDE_ITEMS = {
     "daemon": (KEEP, "Background session state."),
     "remote-settings.json": (KEEP, "Copy of your organization's settings. Refreshed automatically."),
     "policy-limits.json": (KEEP, "Copy of your organization's limits. Refreshed automatically."),
+    "policy-limits.json.stamp.json": (KEEP, "Records which account the limits copy belongs to."),
     "history.jsonl": (KEEP, "Every prompt you've typed (for up-arrow recall). Kept until you delete it."),
     "projects": (AUTO, "Saved conversations, one folder per project. Auto memory inside is kept."),
     "file-history": (AUTO, "Before-edit copies of files, used by the rewind/undo feature."),
@@ -117,8 +118,14 @@ SECRET_PATTERNS = [
     ("Private key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
     ("Bearer token", re.compile(r"Bearer\s+[A-Za-z0-9._\-]{20,}")),
     ("Password or key typed into a setting", re.compile(
-        r"(?i)[\"']?[A-Za-z0-9_\-]*(?:api[_-]?key|token|secret|password|passwd)[\"']?\s*[:=]\s*[\"'](?![$<{])[^\"'\s]{12,}[\"']")),
+        r"(?i)[\"']?[A-Za-z0-9_\-]*(?:api[_-]?key|apikey|client[_-]?secret|secret[_-]?key|password|passwd|"
+        r"access[_-]?token|auth[_-]?token|refresh[_-]?token)[\"']?\s*[:=]\s*[\"']"
+        r"(?![$<{%])(?!(?:your|my|example|sample|test|dummy|fake|placeholder|changeme|xxx|\.\.\.))[^\"'\s]{12,}[\"']")),
 ]
+GENERIC_KIND = "Password or key typed into a setting"
+CONFIG_SUFFIXES = {".json", ".jsonc", ".toml", ".yaml", ".yml", ".env", ".ini", ".cfg", ".sh", ".zsh", ".bash", ""}
+# Third-party code and examples: not searched (their sample keys are noise).
+THIRD_PARTY_DIRS = {"site-packages", "node_modules", ".tmp", "tmp", "vendor_imports", "plugins", "examples", "tests"}
 
 TEXT_SUFFIXES = {".json", ".jsonc", ".toml", ".yaml", ".yml", ".md", ".sh", ".py",
                  ".js", ".mjs", ".ts", ".env", ".txt", ".cfg", ".ini", ".zsh", ".bash", ""}
@@ -132,6 +139,8 @@ DEV_PHRASES = re.compile(
     r"(?i)\b(npm|pnpm|yarn|pytest|jest|vitest|unit tests?|run (?:the )?tests|test suite|"
     r"lint(?:er|ing)?|typescript|pull requests?|open a PR|commit(?:s|ting)?|CI\b|"
     r"build (?:step|the project)|compile|refactor|codebase)\b")
+
+BACKUP_NAME = re.compile(r"(\.bak(\b|[-._\d])|\.orig$|\.old$|~$|\.pre-| copy( \d+)?(\.[^.]+)?$|\.tmp-)", re.I)
 
 SYNC_HINTS = ("/Library/Mobile Documents/", "/Library/CloudStorage/", "/Dropbox/", "/Google Drive/", "/OneDrive")
 
@@ -165,6 +174,14 @@ def is_file(path: Path) -> bool:
     return _guard(path, path.is_file)
 
 
+def blocked_paths() -> set:
+    return {Path(b) for b in BLOCKED}
+
+
+def is_link(path: Path) -> bool:
+    return _guard(path, path.is_symlink)
+
+
 def listdir(path: Path) -> list:
     out = []
     _guard(path, lambda: out.extend(path.iterdir()) or True)
@@ -181,7 +198,7 @@ def human_size(n: int) -> str:
 
 
 def folder_size(path: Path) -> int:
-    if not exists(path) or path.is_symlink():
+    if not exists(path) or is_link(path):
         return 0
     if is_file(path):
         try:
@@ -297,8 +314,11 @@ def classify_dir(folder: Path, table: dict) -> list:
         if cat is None and name.endswith(".lock"):
             cat, meaning = CACHE, "Lock file."
         if cat is None:
-            cat, meaning = OTHER, "Not documented as a Claude Code or Codex file. A plugin, another app or a person probably added it. Leave it until you know what made it."
-        rows.append((name + ("/" if is_dir(child) and not child.is_symlink() else ""), cat, meaning, folder_size(child)))
+            cat, meaning = OTHER, ("Not in the official list of files. It may be the app's own unlisted data, "
+                                   "or added by a plugin, another tool or by hand. Leave it until you know what made it.")
+        if cat == OTHER and BACKUP_NAME.search(name):
+            cat, meaning = "Leftover copy", "A backup or old copy of another file. Check it, then move it to the Trash if you don't need it."
+        rows.append((name + ("/" if is_dir(child) and not is_link(child) else ""), cat, meaning, folder_size(child)))
     return rows
 
 
@@ -316,11 +336,11 @@ def find_skills(home: Path) -> list:
         for entry in sorted(listdir(base), key=lambda p: p.name.lower()):
             if entry.name.startswith(".") or entry.name == "synced" and label == "Claude Code":
                 continue
-            if not (is_dir(entry) or entry.is_symlink()):
+            if not (is_dir(entry) or is_link(entry)):
                 continue
             info = {"where": label, "path": entry, "folder": entry.name,
-                    "is_link": entry.is_symlink(), "broken": False, "problems": []}
-            if entry.is_symlink() and not _guard(entry, entry.exists):
+                    "is_link": is_link(entry), "broken": False, "problems": []}
+            if is_link(entry) and not _guard(entry, entry.exists):
                 info["broken"] = True
                 info["problems"].append("broken link: points to a folder that no longer exists")
                 found.append(info)
@@ -341,6 +361,19 @@ def find_skills(home: Path) -> list:
     return found
 
 
+def plugin_skill_names(claude_dir: Path) -> set:
+    """Names of skills Claude Code gets from installed plugins (shown as plugin:skill)."""
+    names = set()
+    base = claude_dir / "plugins"
+    if not is_dir(base):
+        return names
+    for root, dirs, files in os.walk(base, followlinks=False):
+        dirs[:] = [d for d in dirs if d not in {".trash", "node_modules", ".git"}]
+        if "SKILL.md" in files and Path(root).parent.name == "skills":
+            names.add(Path(root).name)
+    return names
+
+
 def scan_secrets(paths: list, home: Path) -> list:
     hits = []
     seen = set()
@@ -350,11 +383,11 @@ def scan_secrets(paths: list, home: Path) -> list:
         files = [top] if is_file(top) else []
         if is_dir(top):
             for root, dirs, fnames in os.walk(top, followlinks=False):
-                dirs[:] = [d for d in dirs if d not in SKIP_SCAN_DIRS]
+                dirs[:] = [d for d in dirs if d not in SKIP_SCAN_DIRS and d not in THIRD_PARTY_DIRS and "venv" not in d]
                 for f in fnames:
                     files.append(Path(root) / f)
         for f in files:
-            if f.name in LOGIN_FILES or f.suffix.lower() not in TEXT_SUFFIXES or f.is_symlink():
+            if f.name in LOGIN_FILES or f.suffix.lower() not in TEXT_SUFFIXES or is_link(f) or f in blocked_paths():
                 continue
             try:
                 if f.stat().st_size > 2_000_000:
@@ -364,6 +397,8 @@ def scan_secrets(paths: list, home: Path) -> list:
                 continue
             for n, line in enumerate(lines, 1):
                 for kind, pat in SECRET_PATTERNS:
+                    if kind == GENERIC_KIND and f.suffix.lower() not in CONFIG_SUFFIXES:
+                        continue
                     if pat.search(line):
                         key = (str(f), n)
                         if key not in seen:
@@ -412,6 +447,9 @@ def check_settings(settings_path: Path) -> list:
         out.append(("info", "Conversation history is kept for 30 days (the default). They're stored as plain text, so set cleanupPeriodDays lower if that matters to you."))
     elif not isinstance(cleanup, (int, float)):
         out.append(("high", "cleanupPeriodDays must be a number without quotes. As written it causes a settings error."))
+    elif cleanup > 365:
+        out.append(("medium", f"Conversation history is kept for {cleanup} days, so in practice it's never cleaned up. "
+                              "It's plain text and includes everything agents read, such as pasted keys. Consider 30-90 days."))
     else:
         out.append(("info", f"Conversation history is kept for {cleanup} days."))
     hooks = data.get("hooks", {})
@@ -422,7 +460,8 @@ def check_settings(settings_path: Path) -> list:
                 for h in g.get("hooks", []) if isinstance(g, dict) else []:
                     c = str(h.get("command", h.get("type", "")))
                     cmds.append(f"{event}: `{md_escape(c.split()[0] if c.split() else c)[:60]}`")
-        out.append(("medium", f"{len(cmds)} hook(s) run automatically on every matching event. Hooks written for software projects (tests, linters, git checks) can fail or get in the way in a notes folder: " + "; ".join(cmds[:8])))
+        out.append(("medium", f"{len(cmds)} hook(s) run automatically. Check each still does what you expect; ones written for software projects "
+                              "(tests, linters, git checks) can get in the way in a notes folder: " + "; ".join(cmds[:8])))
     env = data.get("env", {})
     if isinstance(env, dict) and env:
         out.append(("info", f"Sets {len(env)} environment variable(s): {', '.join(sorted(env)[:10])}"))
@@ -475,7 +514,7 @@ def cmd_check(args) -> int:
         w("")
         unknown = [r[0] for r in rows if r[1] == OTHER]
         if unknown:
-            todo.append((2, f"{len(unknown)} item(s) in ~/.claude aren't Claude Code's own ({', '.join(unknown[:6])}{'...' if len(unknown) > 6 else ''}). Find out which plugin or app made each one before removing anything."))
+            todo.append((3, f"{len(unknown)} item(s) in ~/.claude aren't in Claude Code's official file list ({', '.join(unknown[:6])}{'...' if len(unknown) > 6 else ''}). Some are Claude Code's own unlisted data. Leave them unless you know a plugin or tool you've removed made them."))
         heaps = [r[0] for r in rows if r[0].endswith(".heapsnapshot")]
         if heaps:
             todo.append((1, f"Delete {len(heaps)} memory dump(s) in ~/.claude ({', '.join(heaps)}). They can contain whole conversations and logins."))
@@ -492,9 +531,31 @@ def cmd_check(args) -> int:
         w("|---|---|---|---|")
         for name, cat, meaning, size in classify_dir(codex, CODEX_ITEMS):
             if cat == OTHER:
-                meaning = "Codex internal file, or added by something else."
+                cat, meaning = "Codex data", "Codex's own working data (Codex doesn't document these). Leave it."
             w(f"| `{name}` | {cat} | {md_escape(meaning)} | {human_size(size)} |")
         w("")
+
+    big = []
+    for top in (claude, codex, agents):
+        for child in listdir(top) if is_dir(top) else []:
+            if not is_link(child):
+                size = folder_size(child)
+                if size >= 100 * 1024 * 1024:
+                    big.append((size, tilde(child, home)))
+    for p in leftovers:
+        size = folder_size(p)
+        if size >= 100 * 1024 * 1024:
+            big.append((size, tilde(p, home)))
+    if big:
+        big.sort(reverse=True)
+        w("### Biggest items")
+        w("")
+        for size, name in big[:10]:
+            w(f"- `{name}`: {human_size(size)}")
+        w("")
+        if big[0][0] >= 1024 ** 3:
+            todo.append((3, f"Agent folders hold large items, the biggest is {big[0][1]} at {human_size(big[0][0])} (see 'Biggest items'). "
+                            "Ask the tool's own settings or docs how to clear old history before removing anything by hand."))
 
     # Settings
     w("## 4. Claude Code settings")
@@ -519,8 +580,8 @@ def cmd_check(args) -> int:
     for path, who in inst:
         if exists(path):
             present.append(path)
-            size = folder_size(path)
-            link = f" (link to `{tilde(path.resolve(), home)}`)" if path.is_symlink() else ""
+            size = folder_size(path.resolve())
+            link = f" (link to `{tilde(path.resolve(), home)}`)" if is_link(path) else ""
             w(f"- `{tilde(path, home)}`{link}: read by {who}, about {size // 4} tokens.")
             dl = dev_lines(path)
             if dl:
@@ -530,6 +591,11 @@ def cmd_check(args) -> int:
                 todo.append((2, f"{tilde(path, home)} has {len(dl)} software-project line(s). Move them into a coding project's own AGENTS.md, or reword them for knowledge work."))
     if not present:
         w("- None found.")
+    if is_link(claude / "CLAUDE.md"):
+        w("- **Review**: `~/.claude/CLAUDE.md` is a link. The Claude desktop app's Cowork mode skips a linked "
+          "`~/.claude/CLAUDE.md`, so Cowork sessions don't get these rules. If you use Cowork, make `~/.claude/CLAUDE.md` "
+          "the real file and point the other links at it ([docs](https://code.claude.com/docs/en/memory)).")
+        todo.append((3, "Your Claude rules file is a link, which Cowork mode skips (section 5). Only matters if you use Cowork."))
     hashes = {sha(p.resolve()) for p in present if p.name in ("CLAUDE.md", "AGENTS.md")}
     if len(present) >= 2 and len(hashes) > 1:
         w("- Claude Code and Codex get **different** personal instructions. That's fine if it's on purpose. To share one, see the guide's 'One set of instructions' section.")
@@ -546,6 +612,7 @@ def cmd_check(args) -> int:
     by_name = {}
     for s in skills:
         by_name.setdefault(s["folder"], []).append(s)
+    from_plugins = plugin_skill_names(claude)
     if not skills:
         w("No personal skills found.")
     else:
@@ -571,6 +638,8 @@ def cmd_check(args) -> int:
                     notes.append("two **different** versions with the same name: pick one")
             if any(e["where"] == "Codex (old place)" for e in copies):
                 notes.append("in Codex's old folder: move it to ~/.agents/skills")
+            if not claude_ok and name in from_plugins:
+                notes.append("Claude Code already has a plugin version")
             w(f"| `{name}` | {'yes' if claude_ok else 'no'} | {'yes' if codex_ok else 'no'} | {md_escape('; '.join(notes)) or 'ok'} |")
         w("")
         broken = [s for s in skills if s["broken"]]
@@ -579,8 +648,8 @@ def cmd_check(args) -> int:
         dupes = [n for n, es in by_name.items() if len({str(e.get('real')) for e in es if not e['broken']}) > 1]
         if dupes:
             todo.append((2, f"{len(dupes)} skill(s) exist as separate copies: {', '.join(dupes[:6])}. Keep one copy, link the others (link-skills does this for exact copies)."))
-        one_sided = [n for n, es in by_name.items()
-                     if not any(e["where"] == "Shared (~/.agents)" for e in es) or not any(e["where"] == "Claude Code" for e in es)]
+        one_sided = [n for n, es in by_name.items() if n not in from_plugins and
+                     (not any(e["where"] == "Shared (~/.agents)" for e in es) or not any(e["where"] == "Claude Code" for e in es))]
         if one_sided:
             todo.append((3, f"{len(one_sided)} skill(s) are visible to only one agent. Run `python3 agent_workspace.py link-skills` to see the plan for sharing them."))
         bad = [s for s in skills if s["problems"] and not s["broken"]]
@@ -593,7 +662,8 @@ def cmd_check(args) -> int:
     w("")
     hits = scan_secrets([claude, agents, codex, home / ".claude.json", home / ".mcp.json"], home)
     if hits:
-        w("Values are hidden. Open each file and look at the line shown. If it's a real key, "
+        w("Plugin folders, Python libraries and examples aren't searched: they hold sample keys, not yours. "
+          "Values are hidden. Open each file and look at the line shown. If it's a real key, "
           "rotate it with the service that issued it, then move it out of the file (for example into the connector's sign-in or the macOS Keychain).")
         w("")
         w("| File | Line | Looks like |")
@@ -619,7 +689,7 @@ def cmd_check(args) -> int:
             for f in files:
                 if f == ".DS_Store":
                     ds += 1
-                elif re.search(r"( copy( \d+)?(\.[^.]+)?$|\.bak$|\.orig$|~$|\.old$)", f):
+                elif BACKUP_NAME.search(f):
                     copies.append(tilde(Path(root) / f, home))
     w(f"- `.DS_Store` files (Finder clutter, harmless): {ds}")
     if copies:
@@ -689,8 +759,13 @@ def cmd_link_skills(args) -> int:
                 shared_names[e.name] = e
 
     # 1. Shared skills Claude Code can't see yet -> add a link.
+    from_plugins = plugin_skill_names(home / ".claude")
+    skipped = []
     for name, src in shared_names.items():
         dst = claude_skills / name
+        if name in from_plugins and not dst.exists() and not dst.is_symlink():
+            skipped.append(name)
+            continue
         if dst.is_symlink() and not dst.exists():
             plan.note(f"'{name}': ~/.claude/skills has a broken link with this name. Remove that link, then run again.")
         elif not dst.exists():
@@ -703,6 +778,10 @@ def cmd_link_skills(args) -> int:
                 plan.note(f"'{name}' is stored twice with the same SKILL.md. Delete the copy in ~/.claude/skills yourself, or move it to the Trash, then run again to link it.")
             else:
                 plan.note(f"'{name}' has two different versions (~/.claude/skills and ~/.agents/skills). Decide which to keep; this tool won't choose.")
+
+    if skipped:
+        plan.note(f"{len(skipped)} shared skill(s) not linked because Claude Code already gets them from a plugin "
+                  f"(a link would make a duplicate): {', '.join(skipped[:8])}{'...' if len(skipped) > 8 else ''}")
 
     # 2. Claude-only skills -> move into the shared folder (only with --adopt).
     if claude_skills.is_dir():

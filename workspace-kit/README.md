@@ -81,7 +81,7 @@ Then open the new `AGENTS.md` and fill in the parts marked **FILL IN**: what the
 
 | Finding | Why it matters |
 |---|---|
-| Items in `~/.claude` that aren't Claude Code's own | Usually added by a plugin or another app. Find out what made them before removing anything. |
+| Items in `~/.claude` not in the official file list | Some are Claude Code's own unlisted data; others come from plugins or other tools. Leave them unless you know what made them. |
 | Personal instructions written for programming ("run the tests", "use pnpm", "commit") | These load in **every** folder, including your notes, and push agents to do developer things there. |
 | Hooks that run on every event | Hooks written for code projects (git checks, linters) can fail or get in the way in a notes folder. |
 | "Bypass permissions" mode or allow-everything rules | Agents can delete or change files without asking. Official docs advise this only in throwaway containers. |
