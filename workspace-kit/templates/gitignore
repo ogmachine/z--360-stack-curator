@@ -1,0 +1,20 @@
+# Secrets: never saved in the undo history
+.env
+.env.*
+secrets/
+*.pem
+*.key
+# Personal agent settings
+.claude/settings.local.json
+CLAUDE.local.md
+# Mac and app clutter
+.DS_Store
+.Trash/
+.trash/
+.obsidian/workspace.json
+.obsidian/workspace-mobile.json
+# Large media (delete a line to keep those files in the history too)
+*.mp4
+*.mov
+*.zip
+*.dmg

@@ -26,6 +26,7 @@ This repo now includes the working portfolio governance package for the wider re
 - `scripts/` — ingestion and build scripts
 - `docs/` — portfolio governance, standards, operating runbooks, roadmap controls
 - `README.md` — project overview and usage notes
+- `workspace-kit/` — check and tidy your `~/.claude`, `~/.agents` and `~/.codex` folders, and set up a notes folder for coding agents ([start here](workspace-kit/README.md))
 
 ## Quick start
 
